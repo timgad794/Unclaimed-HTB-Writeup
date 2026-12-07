@@ -120,5 +120,4 @@ Wir nutzen robocopy mit dem /B-Flag, um die root.txt vom Administrator-Desktop i
 Die Maschine Unclaimed ist ein Paradebeispiel für eine moderne, mehrstufige Windows-Kompromittierung. Sie kombiniert Schwachstellen in KI-gesteuerten Anwendungen (Prompt Injection) mit klassischer Datenbank-Ausnutzung (MSSQL) und Windows-Privilegien-Eskalation (Backup Operators).
 
 Gelöst von timgad794 am 07. Dezember 2026.
-*Evil-WinRM* PS C:\Users\svc_wtbackup\Documents> type C:\Users\svc_wtbackup\Documents\root.txt
-```
+
